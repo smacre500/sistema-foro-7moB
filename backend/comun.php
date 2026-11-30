@@ -5,13 +5,18 @@ header('Cache-Control: no-store');
 ini_set('display_errors', '0');
 date_default_timezone_set('UTC');
 
-function responder($datos, $estado = 200) {
+
+// Responder() pide datos y un estado HTTP por defecto 200
+function responder($datos, $estado = 200)
+{
     http_response_code($estado);
     echo json_encode($datos, JSON_UNESCAPED_UNICODE);
     exit();
 }
 
-function error($mensaje, $estado = 400) {
+// Error intenta hacer un rollback de la base de datos y responde json ok false
+function error($mensaje, $estado = 400)
+{
     global $pdo;
     if ($pdo && $pdo->inTransaction()) {
         $pdo->rollBack();
@@ -19,14 +24,20 @@ function error($mensaje, $estado = 400) {
     responder(['ok' => false, 'error' => $mensaje], $estado);
 }
 
-function consulta($sql, $parametros = []) {
+// consulta solo es un metodo mas facil de poder hacer una consulta SQL usando el pdo de php
+function consulta($sql, $parametros = [])
+{
     global $pdo;
     $stmt = $pdo->prepare($sql);
     $stmt->execute($parametros);
     return $stmt;
 }
 
-function campo($datos, $nombre, $minimo, $maximo) {
+// campo es una de las funciones mas usadas porque acepta los datos que devuelve sql
+// y pide el nombre de la key dentro de los datos con un minimo y maximo que tira error
+// si no se cumplen
+function campo($datos, $nombre, $minimo, $maximo)
+{
     $valor = $datos[$nombre] ?? '';
     if (!is_string($valor)) {
         error("El campo $nombre debe ser texto.");
@@ -38,19 +49,29 @@ function campo($datos, $nombre, $minimo, $maximo) {
     return $valor;
 }
 
-function id($valor) {
+// revisa que el id de la base de datos sea valido sino tira HTTP error 400
+function id($valor)
+{
     if (is_array($valor) || !filter_var($valor, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])) {
         error('Identificador inválido.');
     }
     return (int) $valor;
 }
 
-function correoInstitucional($correo) {
+// revisa que el correo termine en obralapiedad.com.ar
+function correoInstitucional($correo)
+{
     return filter_var($correo, FILTER_VALIDATE_EMAIL) &&
         strrchr(strtolower($correo), '@') === '@obralapiedad.com.ar';
 }
 
-function bloquearPublicacion($idPublicacion) {
+// bloquear publicacion marca una fila como bloqueada
+// esto es muy util ya que como el foro puede hacer varias cosas con publicaciones
+// (como eliminar, editar, etc) bloquear la fila permite control de la fila
+// desde un solo lado (evitando que una edicion se pueda aplicar muchas veces a la vez)
+// posiblemente corrompiendo los datos
+function bloquearPublicacion($idPublicacion)
+{
     return consulta(
         'SELECT id_publicacion,id_autor,id_categoria FROM publicaciones
          WHERE id_publicacion=? AND fecha_eliminacion IS NULL FOR UPDATE',
@@ -58,7 +79,9 @@ function bloquearPublicacion($idPublicacion) {
     )->fetch();
 }
 
-function bloquearComentario($idComentario) {
+//lo mismo que bloquearPublicacion pero para comentarios
+function bloquearComentario($idComentario)
+{
     $idPublicacion = consulta(
         'SELECT id_publicacion FROM comentarios WHERE id_comentario=?',
         [$idComentario]
@@ -80,14 +103,19 @@ function bloquearComentario($idComentario) {
     return $comentario;
 }
 
-function baneoActivo($usuario) {
+// consulta el baneo de un usuario
+function baneoActivo($usuario)
+{
     return consulta(
         'SELECT * FROM baneos WHERE id_usuario=? AND activo=1 AND fecha_inicio<=UTC_TIMESTAMP() AND (fecha_fin IS NULL OR fecha_fin>UTC_TIMESTAMP()) ORDER BY id_baneo DESC LIMIT 1',
         [$usuario]
     )->fetch();
 }
 
-function usuarioActual($obligatorio = false) {
+// usuarioActual es de las funciones mas importantes ya que devuelve el usuario y sus datos
+// segun la sesion iniciada del usuario que se guarda en las cookies del navegador
+function usuarioActual($obligatorio = false)
+{
     if (empty($_SESSION['usuario'])) {
         if ($obligatorio) {
             error('Iniciá sesión para continuar.', 401);
@@ -135,7 +163,9 @@ function usuarioActual($obligatorio = false) {
     return $usuario;
 }
 
-function administrador() {
+// revisa que el rol sea de admin
+function administrador()
+{
     $usuario = usuarioActual(true);
     if ($usuario['rol'] != 'administrador') {
         error('Solo los administradores pueden realizar esta acción.', 403);
@@ -143,13 +173,20 @@ function administrador() {
     return $usuario;
 }
 
-function requerirGet() {
+// pide requerir GET sino falla
+function requerirGet()
+{
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') != 'GET') {
         error('Método no permitido.', 405);
     }
 }
 
-function datosPost() {
+// revisa varias cosas como que sea post y que tenga un content length apropiado
+// y que exista el token CSRF y lo una vez tood pase manda los datos en json
+
+// los datos de esta funcion se usan generalmente despues con campo()
+function datosPost()
+{
     if (($_SERVER['REQUEST_METHOD'] ?? '') != 'POST') {
         error('Método no permitido.', 405);
     }
@@ -170,11 +207,17 @@ function datosPost() {
     return $datos;
 }
 
+// handlers de PDO para las transacciones de la BD
 set_exception_handler(function ($e) {
     error_log('Foro: ' . $e->getMessage());
     error('No se pudo completar la operación.', 500);
 });
 
+
+// el csrf que SOLO puede ser generado por la página web nuestra
+// que basicamente indica que se esta accediendo al recurso desde nuestra página
+// y no de un sitio externo, sitios externos no tendrian acceso a este token
+// y fallarian todas las peticiones ya que datosPost necesita el token csrf
 session_start();
 if (empty($_SESSION['csrf'])) {
     $_SESSION['csrf'] = bin2hex(random_bytes(24));
