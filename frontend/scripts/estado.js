@@ -1,3 +1,4 @@
+// estado guarda los datos que usan varios archivos, como el usuario y el token CSRF
 export const estado = {
     usuario: null,
     csrf: '',

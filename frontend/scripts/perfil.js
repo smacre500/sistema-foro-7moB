@@ -1,6 +1,7 @@
 import { estado } from './estado.js';
 import { $, escapar, fecha } from './util.js';
 import { api } from './api.js';
+// carga el perfil por nombre de usuario o id y muestra los formularios si es propio
 export async function cargarPerfil(identificador) {
     const parametro = typeof identificador === 'string'
         ? { username: identificador }

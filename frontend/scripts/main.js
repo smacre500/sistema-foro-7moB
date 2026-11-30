@@ -2,12 +2,13 @@ import { estado, esBaneado } from './estado.js';
 import { $, guardarFormulario, mensaje } from './util.js';
 import { api } from './api.js';
 import { abrirAcceso, guardarAcceso, prepararAcceso, validarCorreo } from './acceso.js';
-import { alternarLike, comentar, editarComentario, eliminarContenido, guardarComentarioEditado, confirmarEliminacion } from './publicaciones.js';
+import { guardarComentarioEditado, confirmarEliminacion } from './publicaciones.js';
 import { guardarPublicacion, limpiarEditor } from './editor.js';
 import { guardarPerfil } from './perfil.js';
-import { abrirBaneo, aplicarBaneo, buscarUsuario, filtrarUsuarios, levantarBaneo, cargarReportes } from './admin.js';
+import { aplicarBaneo, filtrarUsuarios, cargarReportes } from './admin.js';
 import { iniciar, irA } from './navegacion.js';
 
+// on busca un elemento y le conecta un evento si existe en esta pagina
 const on = (selector, evento, handler) => $(selector)?.addEventListener(evento, handler);
 
 on('#ingresar', 'click', () => abrirAcceso(false));
@@ -90,55 +91,6 @@ if ($('#form-baneo')) guardarFormulario('#form-baneo', async (datos) => {
 });
 on('#cancelar-baneo', 'click', () => { $('#panel-baneo').hidden = true; });
 on('#buscar-usuario', 'input', filtrarUsuarios);
-
-document.addEventListener('click', async (evento) => {
-    const boton = evento.target.closest('[data-accion]');
-    if (!boton || boton.disabled) return;
-    const accion = boton.dataset.accion;
-    const identificador = Number(boton.dataset.id);
-    boton.disabled = true;
-    try {
-        if (accion === 'me-gusta') await alternarLike(identificador);
-        else if (accion === 'editar-publicacion') location.href = `${document.body.dataset.base || ''}/crear?editar=${identificador}`;
-        else if (accion === 'editar-comentario') await editarComentario(identificador);
-        else if (accion.startsWith('eliminar-')) await eliminarContenido(accion.replace('eliminar-', ''), identificador);
-        else if (accion === 'banear') {
-            const persona = buscarUsuario(identificador);
-            if (persona) abrirBaneo(persona);
-        } else if (accion === 'restablecer-clave') {
-            const persona = buscarUsuario(identificador);
-            if (!persona || !window.confirm(`¿Restablecer la contraseña de @${persona.nombre_usuario}? La nueva contraseña temporal se mostrará una sola vez.`)) return;
-            const resultado = await api('restablecer_clave', { id_usuario: identificador });
-            window.alert(`Contraseña temporal para @${persona.nombre_usuario}:\n\n${resultado.contrasena_temporal}\n\nEntrégasela en persona. La persona deberá cambiarla al iniciar sesión.`);
-        } else if (accion === 'desbanear') {
-            const persona = buscarUsuario(identificador);
-            if (!persona) return;
-            await levantarBaneo(persona);
-            mensaje('Baneo levantado.');
-        }
-    } catch (error) {
-        mensaje(error.message, true);
-    } finally {
-        boton.disabled = false;
-    }
-});
-
-document.addEventListener('submit', async (evento) => {
-    const formulario = evento.target.closest('.form-comentario');
-    if (!formulario) return;
-    evento.preventDefault();
-    const boton = formulario.querySelector('button');
-    if (boton.disabled) return;
-    boton.disabled = true;
-    try {
-        await comentar(formulario);
-        mensaje('Comentario publicado.');
-    } catch (error) {
-        mensaje(error.message, true);
-    } finally {
-        boton.disabled = false;
-    }
-});
 
 const aviso = new URLSearchParams(location.search).get('mensaje');
 if (aviso === 'publicacion') mensaje('Publicación guardada.');

@@ -14,6 +14,7 @@ export function irA(ruta) {
     location.href = `${base()}${paginas[ruta] || ruta}`;
 }
 
+// mira que pagina se abrio y carga lo que necesita esa vista
 export async function navegar() {
     const pagina = document.body.dataset.pagina;
     if (pagina === 'inicio') {
@@ -66,6 +67,8 @@ export async function navegar() {
     }
 }
 
+// pide el usuario, el token CSRF y las categorias al backend
+// con esos datos prepara el menu y carga la pagina actual
 export async function iniciar() {
     const pagina = document.body.dataset.pagina;
     document.querySelectorAll('.navegacion a').forEach((enlace) => {

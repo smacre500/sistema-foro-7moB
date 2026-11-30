@@ -25,6 +25,8 @@ const rutas = {
     desbanear: 'desbanear.php'
 };
 
+// api es la funcion que usa el frontend para hablar con PHP
+// si recibe datos los manda por POST con el token CSRF, si no hace un GET
 export async function api(accion, datos = null, parametros = {}) {
     if (!rutas[accion]) throw new Error('Acción desconocida.');
 

@@ -6,6 +6,7 @@ export function limpiarEditor() {
     formulario.elements.id_publicacion.value = '';
     $('#titulo-editor').textContent = 'Crear publicación';
 }
+// llena el formulario con los datos de una publicacion que ya existe
 export function abrirEditor(publicacion) {
     const formulario = $('#form-publicacion');
     ['id_publicacion', 'titulo', 'contenido', 'id_categoria'].forEach((campo) => {
@@ -15,6 +16,7 @@ export function abrirEditor(publicacion) {
     formulario.elements.titulo.focus();
 }
 
+// manda el formulario al backend, el id indica si se esta editando
 export async function guardarPublicacion(datos) {
     await api('publicar', datos);
     limpiarEditor();

@@ -2,6 +2,7 @@ import { estado, esAdmin, esBaneado } from './estado.js';
 import { $, iniciales, mensaje } from './util.js';
 import { api } from './api.js';
 
+// cambia el menu segun quien inicio sesion y los permisos que tiene
 export function actualizarCuenta() {
     const usuario = estado.usuario;
     $('#acciones-acceso').hidden = Boolean(usuario);
@@ -16,6 +17,7 @@ export function actualizarCuenta() {
         : 'Un espacio para compartir y aprender.';
     $('#avatar-perfil').textContent = iniciales(usuario?.nombre);
 }
+// usa el mismo formulario para login y registro cambiando los campos que muestra
 export function prepararAcceso(registro) {
     estado.registro = registro;
     $('#error-acceso').textContent = '';
@@ -54,6 +56,7 @@ export function validarCorreo() {
     );
 }
 
+// manda el formulario al endpoint de login o registro segun el modo actual
 export async function guardarAcceso(datos) {
     await api(estado.registro ? 'registro' : 'login', datos);
     mensaje(estado.registro ? 'Tu cuenta fue creada.' : 'Ingresaste al foro.');

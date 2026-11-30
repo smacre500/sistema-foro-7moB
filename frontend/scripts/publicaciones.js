@@ -1,7 +1,8 @@
 import { estado, esAdmin, esBaneado, esPropio } from './estado.js';
-import { $, escapar, fecha, iniciales } from './util.js';
+import { $, conectarBotones, escapar, fecha, guardarFormulario, iniciales, mensaje } from './util.js';
 import { api } from './api.js';
 
+// arma el HTML de una tarjeta con sus comentarios y las acciones disponibles
 export function dibujarPublicacion(publicacion, comentariosAbiertos) {
     const identificador = Number(publicacion.id_publicacion);
     const comentarios = (publicacion.comentarios || [])
@@ -31,6 +32,8 @@ function dibujarPaginacion(autor, pagina, hayMas) {
     nav.innerHTML = `${enlazar(Math.max(1, pagina - 1), 'Anterior', pagina <= 1)}<span>Página ${pagina}</span>${enlazar(pagina + 1, 'Siguiente', !hayMas)}`;
 }
 
+// pide las publicaciones con los filtros del listado y vuelve a dibujar las tarjetas
+// cada tarjeta nueva recibe sus propios eventos de botones y comentarios
 export async function cargarPublicaciones(autor = 0, paginaSolicitada = null) {
     const pagina = Number(paginaSolicitada ?? new URLSearchParams(location.search).get('pagina') ?? 1);
     const datos = await api('publicaciones', null, {
@@ -51,6 +54,20 @@ export async function cargarPublicaciones(autor = 0, paginaSolicitada = null) {
         ).join('') ||
         '<div class="tarjeta vacio">No hay publicaciones para mostrar.</div>';
 
+    conectarBotones(contenedor, 'me-gusta', alternarLike);
+    conectarBotones(contenedor, 'editar-publicacion', (id) => {
+        location.href = `${document.body.dataset.base || ''}/crear?editar=${id}`;
+    });
+    conectarBotones(contenedor, 'editar-comentario', editarComentario);
+    conectarBotones(contenedor, 'eliminar-publicacion', (id) => eliminarContenido('publicacion', id));
+    conectarBotones(contenedor, 'eliminar-comentario', (id) => eliminarContenido('comentario', id));
+    contenedor.querySelectorAll('.form-comentario').forEach((formulario) => {
+        guardarFormulario(formulario, async (datos) => {
+            await comentar(formulario.dataset.publicacion, datos.contenido);
+            mensaje('Comentario publicado.');
+        });
+    });
+
     if (!autor) {
         $('#cantidad-publicaciones').textContent = `${datos.publicaciones.length} publicaciones en esta página`;
     }
@@ -58,21 +75,21 @@ export async function cargarPublicaciones(autor = 0, paginaSolicitada = null) {
 }
 const recargar = () => cargarPublicaciones(estado.autor, estado.pagina);
 
-export async function alternarLike(id) {
+// manda el id de la publicacion para alternar el like y refresca el listado
+async function alternarLike(id) {
     if (!estado.usuario) throw new Error('Iniciá sesión para dar me gusta.');
     await api('me_gusta', { id_publicacion: Number(id) });
     await recargar();
 }
 
-export async function comentar(formulario) {
-    await api('comentar', {
-        id_publicacion: formulario.dataset.publicacion,
-        contenido: formulario.elements.contenido.value
-    });
+// manda el texto con el id de la publicacion y vuelve a cargar los comentarios
+async function comentar(idPublicacion, contenido) {
+    await api('comentar', { id_publicacion: idPublicacion, contenido });
     await recargar();
 }
 
-export async function editarComentario(id) {
+// busca el comentario que ya esta en memoria y pone su texto en el formulario
+function editarComentario(id) {
     const comentario = estado.publicaciones
         .flatMap((publicacion) => publicacion.comentarios || [])
         .find((elemento) => Number(elemento.id_comentario) === Number(id));
@@ -96,7 +113,8 @@ export async function guardarComentarioEditado(formulario) {
     await recargar();
 }
 
-export async function eliminarContenido(tipo, id) {
+// abre la confirmacion y pide un motivo si un admin elimina contenido ajeno
+function eliminarContenido(tipo, id) {
     const esMio = tipo === 'publicacion'
         ? estado.publicaciones.find((item) => Number(item.id_publicacion) === Number(id))?.id_autor == estado.usuario?.id_usuario
         : estado.publicaciones.flatMap((item) => item.comentarios || []).find((item) => Number(item.id_comentario) === Number(id))?.id_autor == estado.usuario?.id_usuario;
@@ -112,6 +130,7 @@ export async function eliminarContenido(tipo, id) {
     if (!dialogo.open) dialogo.showModal();
 }
 
+// recien aca se manda el pedido de eliminacion a PHP y se refresca el listado
 export async function confirmarEliminacion(formulario) {
     await api('eliminar', {
         tipo: formulario.elements.tipo.value,

@@ -1,5 +1,5 @@
 import { estado } from './estado.js';
-import { $, escapar, fecha, iniciales } from './util.js';
+import { $, conectarBotones, escapar, fecha, iniciales, mensaje } from './util.js';
 import { api } from './api.js';
 
 const normalizar = (valor) =>
@@ -8,7 +8,7 @@ const normalizar = (valor) =>
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '');
 
-export const buscarUsuario = (id) =>
+const buscarUsuario = (id) =>
     estado.usuarios.find((usuario) => Number(usuario.id_usuario) === Number(id));
 
 const celdaEstado = ({ activa, baneo }) => {
@@ -51,13 +51,27 @@ const filaUsuario = (usuario) => {
         </tr>`;
 };
 
+// pide los usuarios, arma la tabla y conecta los botones de las filas nuevas
 export async function cargarUsuarios() {
     const datos = await api('usuarios');
     estado.usuarios = datos.usuarios;
-    $('#usuarios').innerHTML = datos.usuarios.map(filaUsuario).join('');
+    const tabla = $('#usuarios');
+    tabla.innerHTML = datos.usuarios.map(filaUsuario).join('');
+    conectarBotones(tabla, 'banear', (id) => {
+        const persona = buscarUsuario(id);
+        if (persona) abrirBaneo(persona);
+    });
+    conectarBotones(tabla, 'desbanear', async (id) => {
+        const persona = buscarUsuario(id);
+        if (!persona) return;
+        await levantarBaneo(persona);
+        mensaje('Baneo levantado.');
+    });
+    conectarBotones(tabla, 'restablecer-clave', restablecerClave);
     filtrarUsuarios();
 }
 
+// pide las estadisticas con el rango de fechas y la categoria elegidos
 export async function cargarReportes(datosFormulario = null) {
     const hoy = new Date();
     const formatoLocal = (fecha) => `${fecha.getFullYear()}-${String(fecha.getMonth()+1).padStart(2,'0')}-${String(fecha.getDate()).padStart(2,'0')}`;
@@ -80,6 +94,7 @@ export async function cargarReportes(datosFormulario = null) {
     $('#error-reportes').textContent = '';
 }
 
+// busca por nombre, usuario o correo sobre la tabla que ya esta cargada
 export function filtrarUsuarios() {
     const consulta = normalizar($('#buscar-usuario').value.trim());
     let visibles = 0;
@@ -109,7 +124,7 @@ export function filtrarUsuarios() {
     $('#sin-usuarios').hidden = visibles > 0;
 }
 
-export function abrirBaneo(persona) {
+function abrirBaneo(persona) {
     $('#form-baneo').reset();
     $('#form-baneo').elements.id_usuario.value = Number(persona.id_usuario);
     $('#titulo-baneo').textContent = 'Banear a ' + persona.nombre;
@@ -118,14 +133,24 @@ export function abrirBaneo(persona) {
     $('#form-baneo').elements.motivo.focus();
 }
 
+// manda el formulario de baneo a PHP y recarga la tabla de usuarios
 export async function aplicarBaneo(datos) {
     await api('banear', datos);
     $('#panel-baneo').hidden = true;
     await cargarUsuarios();
 }
 
-export async function levantarBaneo(persona) {
+async function levantarBaneo(persona) {
     if (!persona?.baneo) return;
     await api('desbanear', { id_baneo: persona.baneo.id_baneo });
     await cargarUsuarios();
+}
+
+// pide confirmacion y muestra la clave temporal que genera el backend
+async function restablecerClave(id) {
+    const persona = buscarUsuario(id);
+    if (!persona || !window.confirm(`¿Restablecer la contraseña de @${persona.nombre_usuario}? La nueva contraseña temporal se mostrará una sola vez.`)) return;
+
+    const resultado = await api('restablecer_clave', { id_usuario: id });
+    window.alert(`Contraseña temporal para @${persona.nombre_usuario}:\n\n${resultado.contrasena_temporal}\n\nEntrégasela en persona. La persona deberá cambiarla al iniciar sesión.`);
 }

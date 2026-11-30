@@ -36,6 +36,8 @@ function consulta($sql, $parametros = [])
 // campo es una de las funciones mas usadas porque acepta los datos que devuelve sql
 // y pide el nombre de la key dentro de los datos con un minimo y maximo que tira error
 // si no se cumplen
+
+// es como hacer datos['nombre'] en JS
 function campo($datos, $nombre, $minimo, $maximo)
 {
     $valor = $datos[$nombre] ?? '';
